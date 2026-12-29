@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toque Machine</title>
+<meta name="claude:search" content="A drum machine and step sequencer for Afro-Brazilian and West African rhythms. Two grainy wheels turn side by side with a small sun between them, whose rays are the needles; the left one follows a selectable toque (gã, rumpi and lé: ijexá, vassi, cabula, congo de ouro, barravento and others, each with its source) and the right one has five rings written by tapping. Seventeen sound kits. Controls for bpm, swing, delay, reverb and mixer sit below.">
+<meta name="description" content="A drum machine that starts from the toque: one wheel plays gã, rumpi and lé, the other is yours to write.">
+<meta property="og:title" content="Toque Machine">
+<meta property="og:description" content="A drum machine that starts from the toque, in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310091c'/%3E%3Cpath d='M3 5h7v5H3zM3 20h7v5H3zM22 13h7v5h-7z' fill='%2318b7a0'/%3E%3Cpath d='M12.5 10h7v5h-7zM12.5 22h7v5h-7z' fill='%23ef4f86'/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-title" content="Toque">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light;--paper:#e9e4ee;--ink:#1a1226;--red:#cf2f6b;--hair:#1a122633;--h:30px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 13px/1.4 Inter,"Helvetica Neue",Arial,sans-serif;text-transform:lowercase;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,select{font:inherit;text-transform:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;cursor:pointer;min-height:var(--h);touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button:disabled,input:disabled{opacity:.3;cursor:default}
+:focus-visible{outline:2px solid #0d7f70;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+#belt{display:block;width:100%;height:clamp(360px,54vw,78vh);height:clamp(360px,54vw,78svh);touch-action:pan-y;cursor:pointer;background:#10091c;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media(max-width:620px){#belt{height:min(172vw,84vh);height:min(172vw,84svh)}}
+#belt:focus-visible{outline-offset:-3px}
+#over{position:relative}dialog{text-transform:lowercase}#note{position:fixed;z-index:5;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));box-shadow:0 0 0 1px #efe6f440;width:fit-content;max-width:calc(100% - 24px);margin:0 auto;padding:8px 14px;background:#10091c;color:var(--paper);text-align:center;text-transform:none;pointer-events:none}#note:empty{display:none}
+#bar{background:#10091c;color:var(--paper);display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px max(8px,calc(50vw - 560px))}
+#bar>button{width:52px;height:52px;display:grid;place-items:center;flex:none}
+#bar svg{width:22px;fill:currentColor;overflow:visible}
+#rec circle{fill:none;stroke:currentColor;stroke-width:1.2}#rec[aria-pressed=true] circle{fill:var(--red);stroke:var(--red)}
+#tools{display:flex;align-items:center;gap:2px}
+#tools span{display:none;padding:0 8px 0 18px;opacity:.65}
+#tools button{width:34px;height:44px;font-variant-numeric:tabular-nums}
+#tools button[aria-pressed=true]{background:linear-gradient(#ff6d9c,#b81f63);color:#fff;font-weight:500}
+#tools .lit{color:#ff9dbd;font-weight:500;box-shadow:inset 0 -3px #ff6d9c}
+@media(min-width:640px){#tools span{display:block}#tools button{width:44px}}
+</style>
+<canvas id="belt" tabindex="0" role="application" aria-label="Two wheels of steps: the toque on one, your rhythm on the other. Arrow keys choose a step, Enter toggles it, plus and minus change its strength, square brackets change how the beat is split."></canvas>
+<div id="over"><p id="note" aria-live="polite"></p></div>
+<div id="bar"><button id="play" aria-label="Play"></button>
+<div id="tools" role="group" aria-label="What a tap does"></div>
+<button id="rec" aria-pressed="false" aria-label="Live record" title="Live record (R)"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4.4"/></svg></button></div>
+
+<style>
+#panel{display:grid;gap:22px 48px;padding:18px 20px 40px;max-width:440px;margin:auto;align-items:start}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}#takes{display:flex;gap:6px}#takes button{padding:0 10px;border:1px solid var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}#wav::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:7px}#wav[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}#wav[aria-pressed=true]::before{background:#fff;border-radius:0}h1{font:500 13px/1.4 Inter,"Helvetica Neue",Arial,sans-serif;margin:0;text-transform:none}
+.col{display:grid;gap:18px}
+.line,.acts,.big,#tracks,#claves{border-top:1px solid var(--hair);padding-top:6px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.set{display:flex;gap:2px}.set button{min-width:30px;padding:0 6px}
+.set button[aria-pressed=true],.m[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.acts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}
+#name{font-size:34px;line-height:1.15;letter-spacing:-.03em;margin:0}
+#claves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+#claves button{text-align:left;padding:7px 8px;display:grid;gap:5px}
+#claves button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#claves svg{width:100%;height:27px;display:block}#src{margin:4px 0 6px;text-transform:none;line-height:1.5}#src a{color:inherit;text-underline-offset:3px}#src span{display:block}#verl .set{flex-wrap:wrap;justify-content:flex-end}#verl[hidden]{display:none}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+label b{float:right;font-weight:500;font-variant-numeric:tabular-nums}
+.big b{float:none;display:block;font-size:34px;line-height:1.1;font-weight:400;letter-spacing:-.03em}
+input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:calc(100% + 18px);height:var(--h);margin:0 -9px;background:linear-gradient(var(--ink),var(--ink)) center/calc(100% - 18px) 1px no-repeat;cursor:pointer;touch-action:pan-y}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:var(--h);background:radial-gradient(circle,var(--ink) 5.6px,#0000 6.3px)}
+input::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:var(--ink)}
+.t{display:grid;grid-template-columns:var(--h) minmax(0,1.7fr) minmax(0,1fr) 34px repeat(4,24px);gap:0 4px;align-items:center}
+.pad{display:grid;place-items:center;touch-action:none}
+.pad span{width:20px;height:20px;border-radius:50%;background:var(--c);color:var(--f);font-size:11px;line-height:20px;text-align:center;box-shadow:0 0 0 1px #1a122655}.roman{text-transform:none;font-family:Georgia,"Times New Roman",serif;font-weight:600}.pad .roman{font-size:12px}
+.pad:active span{background:var(--ink);color:var(--paper)}
+.t>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t input{margin-right:0;width:calc(100% + 9px)}
+select{appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;width:100%;font-size:16px;transform:scale(.82)}#kit{flex:0 1 auto;width:auto;transform:scale(.9);transform-origin:right;text-align:right;text-align-last:right;padding-right:16px;background:linear-gradient(45deg,#0000 50%,var(--ink) 0) calc(100% - 4px) 50%/5px 5px no-repeat,linear-gradient(-45deg,#0000 50%,var(--ink) 0) 100% 50%/5px 5px no-repeat}option{color:#1a1226;background:#e9e4ee}
+.lock{text-align:center;opacity:.6;font-size:12px;overflow:visible!important}
+.m{color:#1a1226b0}
+
+details{text-transform:none}summary{cursor:pointer;min-height:var(--h);text-transform:lowercase}details p{margin:0 0 8px;max-width:68ch;line-height:1.55}
+.support{grid-column:1/-1;border-top:1px solid var(--hair);padding-top:16px;display:grid;gap:10px;text-align:center}.support h2{font:500 14px/1.4 Inter,"Helvetica Neue",Arial,sans-serif;margin:0}.support p{max-width:42ch;margin:0 auto}.support a{justify-self:center;padding:12px 20px;border:1px solid var(--ink);border-radius:999px;background:#ffdd00;color:#171717;text-decoration:none;font-weight:500}
+@media(pointer:coarse){#panel{--h:40px}.t{grid-template-columns:var(--h) minmax(0,1.7fr) minmax(0,.9fr) 34px repeat(4,27px);gap:0 3px}.set button{min-width:38px}}
+@media(min-width:700px){#panel{max-width:860px;grid-template-columns:repeat(2,minmax(0,1fr))}header,#right,details{grid-column:1/-1}}
+@media(min-width:1040px){#panel{max-width:1160px;grid-template-columns:repeat(3,minmax(0,1fr))}#right{grid-column:auto}}
+.snd{text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-decoration:underline dotted #1a122670;text-underline-offset:4px}
+/* the picker looks like a small pocket synth: pale metal, a black screen and coloured knobs */
+dialog{box-sizing:border-box;width:min(380px,calc(100vw - 20px));max-height:82vh;max-height:82dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0;background:#d9dad7;color:#111;border:0;border-radius:18px;box-shadow:inset 0 1px 0 #fff,0 0 0 1px #8d8f8c,0 18px 50px #0008;font-size:13px}
+dialog::backdrop{background:#10091ca6}
+dialog .in{padding:0 12px 14px}
+dialog .head{position:sticky;top:0;z-index:1;background:#d9dad7;display:flex;align-items:center;gap:8px;padding:12px 0 10px}
+dialog .head b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#0c0c0c;color:#ff6a1f;font:500 13px/44px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:0 12px;border-radius:8px}
+dialog .head button{min-height:44px;min-width:56px;padding:0 10px;border-radius:18px;background:#f4f4f1;box-shadow:0 2px 0 #8d8f8c}
+dialog h2{margin:8px 2px 6px;font:400 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em;color:#55574f}
+dialog .list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+dialog .list button{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;text-align:left;padding:8px;background:#f4f4f1;border-radius:9px;box-shadow:0 3px 0 #9a9c98;line-height:1.2;overflow-wrap:anywhere}
+dialog .list button:active{transform:translateY(2px);box-shadow:0 1px 0 #9a9c98}
+dialog .list i{display:flex;justify-content:space-between;align-items:center;width:100%;font:400 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-style:normal;color:#6d6f69}
+/* a folder: a tab on top and a knob in one of four colours */
+dialog .folders{row-gap:14px}dialog .folders button{font-size:13px;letter-spacing:-.01em;padding:8px 6px}
+dialog .folders button{position:relative;min-height:76px;border-radius:0 9px 9px 9px;margin-top:6px}
+dialog .folders button::before{content:"";position:absolute;left:0;bottom:100%;width:44%;height:6px;background:inherit;border-radius:6px 6px 0 0}
+dialog .folders i::after{content:"";width:14px;height:14px;border-radius:50%;background:var(--k);box-shadow:inset 0 0 0 1px #0003,0 2px 0 #0003}
+dialog .folders button:nth-child(4n+1){--k:#1d6fe0}dialog .folders button:nth-child(4n+2){--k:#1fa35a}dialog .folders button:nth-child(4n+3){--k:#fff}dialog .folders button:nth-child(4n){--k:#ff5a14}
+dialog .sounds button{min-height:58px}
+dialog .list [aria-current=true]{background:#111;color:#fff}
+dialog .list [aria-pressed=true]{background:#ff5a14;color:#111;box-shadow:0 3px 0 #a83a0b}
+dialog .list [aria-current=true] i,dialog .list [aria-pressed=true] i{color:inherit}
+@media(min-width:700px){dialog{width:600px}dialog .list{grid-template-columns:repeat(5,minmax(0,1fr))}dialog .in{padding:0 18px 20px}}
+dialog .own{width:100%;margin:12px 0 0;min-height:44px;border-radius:9px;background:#f4f4f1;box-shadow:0 3px 0 #9a9c98}
+</style>
+<section id="panel">
+<header><h1>Toque Machine</h1><span id="takes"><button id="toss" hidden>discard</button><button id="wav" aria-pressed="false" title="Records everything you hear, effects included. The metronome stays out">record wav</button></span></header>
+<div class="col">
+<div class="line"><label for="kit">kit</label><select id="kit"></select></div>
+<div class="big"><label>toque</label><p id="name" aria-live="polite"></p><p id="src"></p></div>
+<div class="line" id="verl" role="group" aria-label="Version of the toque"><span>version</span><div class="set" id="vers"></div></div>
+<div id="claves" role="group" aria-label="Toque"></div>
+</div>
+<div class="col">
+<div class="pair big"><label for="bpm">bpm <b id="bpmv"></b><input id="bpm" type="range" min="40" max="220"></label><label for="swing">swing <b id="swingv"></b><input id="swing" type="range" min="0" max="60"></label></div>
+<div class="line" role="group" aria-label="Loop length"><span>loop, in beats</span><div class="set" id="bars"></div></div>
+<div class="acts"><button id="undo">undo</button><button id="redo">redo</button><button id="clear" title="Clears tracks 1 to 5. The toque stays">clear</button><button id="tap">tap</button><button id="click" class="m" aria-pressed="false" title="Metronome">click</button><button id="zero">rewind</button></div>
+<div class="line" role="group" aria-label="Delay division"><span>delay</span><div class="set" id="divs"></div></div>
+<div class="pair"><label for="dv">delay volume <b id="dvv"></b><input id="dv" type="range" min="0" max="100"></label><label for="rv">reverb volume <b id="rvv"></b><input id="rv" type="range" min="0" max="100"></label></div>
+<label for="rev">reverb time <b id="revv"></b><input id="rev" type="range" min="0.2" max="6" step="0.1"></label>
+</div>
+<div class="col" id="right"><div id="tracks"></div></div>
+<details><summary>help</summary>
+<p>Two wheels turn toward the sun, and its two rays are the needles: a point sounds when it reaches the ray. The left wheel plays the toque, from the outer ring in: I the gã, II the rumpi, III the lé; the numerals above the wheel light up when each one sounds. The right wheel is yours, tracks 1 to 5 from the outer ring in, in the colors of the mixer. The pink line is beat 1. In the center of each wheel, every track joins its hits and draws a figure.</p>
+<p>With "hit" selected, tap a step to add or remove a hit; when stopped, drag a hit up or down to make it louder or softer. Pick a number and tap a beat to split only that beat into that many steps; the underlined number shows how the last beat you touched is split. The select on each track splits the whole track. One turn is 4 beats; a longer loop keeps arriving as the wheel turns.</p>
+<p>Tap the sun to start and stop. When stopped, drag a wheel to turn it. While it plays, hold or drag a wheel to scratch; the clock keeps running, so letting go falls back in time. Stop slows down like tape and the wheels rest where they are; play starts again from beat 1. The beads mark the needle, one for each ring: when stopped, tapping one writes the step under it, and it turns white if there is a hit. While it plays, tapping a bead plays its sound. To clear a track, pull its ball down in the mixer, or its bead while it plays.</p>
+<p>Tap the name of a track to give it a sound from any kit; the others go on following the kit. The toque tracks keep the Afro-Brazilian sounds, unless you choose others for them. Double-click or double-tap any slider to return it to its default. Record wav saves everything you hear, up to 10 minutes. Changing the toque never touches tracks 1 to 5. Mute I, II or III with m in the mixer.</p>
+<p>On the toque wheel the point shows the stroke: a full point is the high bell or a slap, a slightly smaller one the stick (aguidavi), an open circle the low bell or an open tone, and the small points are a soft stick and a muted stroke. Toques vary from nation to nation and from house to house; each one here is a single written version, with its source under the name. Where the source gives no rumpi or lé, those tracks rest.</p>
+<p>There are no free recordings of atabaques in this kit. The drums are congas: a tumba stands for the rum, a conga for the rumpi and a quinto for the lé, and an agogô stands for the gã. Slaps and stick strokes are shaped from the same congas. All from the Versilian Community Sample Library (CC0).</p>
+<p>Keys: space plays, 1 to 5 play the sounds, Q, W and E play I, II and III, R records them onto the wheel, Ctrl+Z undoes.</p></details>
+<div class="support"><h2>enjoying toque machine?</h2><p>if you enjoy this project, consider supporting its development.</p><a href="https://buymeacoffee.com/cafecanela" target="_blank" rel="noopener noreferrer">support this project</a><p>thank you for keeping independent projects alive.</p></div>
+</section>
+</main>
+<dialog id="pick" aria-label="Choose a sound"></dialog>
+<script src="kits.js"></script>
+<script>
+{
+/* ---------- Easy things to change ---------- */
+const VIEW=4;                    // beats in one turn of each wheel
+const EDGE=.9;                   // rings end here, as a fraction of the radius; beyond it is the rim
+const DIVISIONS=[1,2,3,4,6,8];   // steps a beat can be split into
+const BARS=[1,2,4,8], SOFT=.2, LOUD=1.5;
+const BRAKE=.9, HOLD=220;        // seconds of tape stop; milliseconds of contact that hold a wheel while it plays
+/* Toques. g, r, l = gã, rumpi, lé. One cycle is 4 beats: 16 characters are 4 steps per beat, 12 are 3, 24 are 6.
+   Bell: x high (or the only bell), o low, p hand claps. Drums: x slap, o open tone, m muted, a stick (aguidavi), s soft stick. '' = the source gives no such part, so the track rests.
+   s = where each version was read, [text, link]. d = the version chosen first */
+const UNI='https://www.unirio.br/proemus/turma-de-2021-1/PRODUTO_PROEMUS_PBF_CLAVES_AFROBR_FINAL.pdf',CB='https://promus.musica.ufrj.br/wp-content/uploads/2022/08/DISSERTACAO-JORDI-AMORIM.pdf',HAL='https://hal.science/hal-05054439v1/document';
+const uni=(fig,p)=>[`Claves afro-brasileiras (UNIRIO), fig. ${fig}, p. ${p}`,UNI+'#page='+p], ring=[`The Rhythm Circle (Lascabettes et al., 2025), fig. 3, after Toussaint`,HAL];
+const BELL='x.x.xx.x.x.x', STICKS='a.a.a.a.aaa.a.a.a.a.a.aa', ADARRUM='ass.s.s.s.ass.s.s.s.s.s.', IJEXA='x...x.o.x...x.o.';
+const IJ5=uni(5,34);
+const TOQUES={
+ ijexa:{name:'ijexá',d:2,v:[
+  {n:'score 1',g:'x...x.o.x...x.o.',r:IJEXA,l:IJEXA,s:[['bell: score supplied by the author',''],['drums: '+IJ5[0],IJ5[1]]]},
+  {n:'score 2',g:'x...o.o.x...o.o.',r:IJEXA,l:IJEXA,s:[['bell: score supplied by the author',''],['drums: '+IJ5[0],IJ5[1]]]},
+  {n:'unirio',g:'xx.o.oo.x.x.o.o.',r:IJEXA,l:IJEXA,s:[IJ5]},
+  {n:'casa branca',g:'xx.o.oo.x.x.o.o.',r:'o..xx..oo..xx..o',l:IJEXA,s:[['rumpi: J. Amorim (UFRJ), ex. 3, p. 44, the present way at Casa Branca',CB+'#page=37'],['bell and lé: '+IJ5[0],IJ5[1]]]},
+  {n:'older',g:'xx.o.oo.x.x.o.o.',r:'.x.x.oo.x.x.x.oo',l:IJEXA,s:[['rumpi: J. Amorim (UFRJ), ex. 2, p. 43, the older way at Casa Branca',CB+'#page=36'],['bell and lé: '+IJ5[0],IJ5[1]]]}]},
+ vassi:{name:'vassi',v:[{g:BELL,r:STICKS,l:STICKS,s:[uni(13,56)]}]},
+ adarrum:{name:'adarrum',v:[
+  {n:'adarrum de ogum',g:'x.xx.x.xx.x.',r:ADARRUM,l:ADARRUM,s:[['Amélica, transcription of a recording of Adarrum de Ogum, ex. 3','https://portal.amelica.org/ameli/journal/147/1472120018/']],w:'The accents of rumpi and lé group the cycle as 5 + 7.'},
+  {n:'unirio',g:BELL,r:STICKS,l:STICKS,s:[uni(13,56)],w:'This source gives it the same base as vassi.'}]},
+ agabi:{name:'agabi',v:[{g:BELL,r:'oxxoxxoxxoxx',l:'oxxoxxoxxoxx',s:[uni(15,57)]}]},
+ barravento:{name:'barravento',v:[{g:BELL,r:'o.xxooox.x.o',l:'o.xx.oo.xx.o',s:[uni(14,57)]}]},
+ bata:{name:'batá',v:[{g:'xx....xx....',r:'aassssaassss',l:'aassssaassss',s:[['G. Davino (UNESP), fig. 5, p. 43','https://repositorio.unesp.br/server/api/core/bitstreams/c02197cf-5c44-498d-9656-193e3fb75cd5/content#page=45']]}]},
+ jongo:{name:'jongo',v:[{g:'p.p...p.....',r:'x.x...o.oo.o',l:'x.x...o.oo.o',s:[uni(18,60)],w:'Hand claps take the place of the bell. The source writes one part for the drums, here on tracks II and III.'}]},
+ cabula:{name:'cabula',v:[{g:'x.xx.x.x.x.x.xx.',r:'..xx.o.o.x.x..oo',l:'ox.oox.oox.oox.o',s:[uni(7,41)]}]},
+ congo:{name:'congo de ouro',v:[{g:'x..x..x...x.x...',r:'o.mxx.moo.mxxxmo',l:'o.o.x.x.o.o.x.x.',s:[uni(10,50)]}]},
+ aguere:{name:'aguerê',v:[{g:'xx..xxx.xx..xxx.',r:'',l:'',s:[['J. Amorim (UFRJ), ex. 5, p. 45',CB+'#page=38']]}]},
+ sambaderoda:{name:'samba de roda',v:[{g:'.x.x.oo.x.xx.o.o',r:'o..oo..oo..oo..o',l:'',s:[uni(8,44)],w:'The source has a single atabaque, placed here on track II.'}]},
+ maracatu:{name:'maracatu',v:[{g:'o.x.o.x.ox.xo.x.',r:'',l:'',s:[['gonguê: ANPPOM 2025, paper 84, fig. 6, p. 6','https://anppom.org.br/anais/anaiscongresso_anppom_2025/papers/84.pdf#page=6']]}]},
+ sambareggae:{name:'samba-reggae',v:[{g:'o.x.x.oo.x.xx.o.',r:'',l:'',s:[['agogô: Rhythms of Resistance tune sheet, 2009','https://berlin.rhythms-of-resistance.org/old/music/sheets/pdf/sambareggae.pdf']],w:'From an activist band, not from a Bahian bloco.'}]},
+ bell12:{name:'12/8 bell, west africa',v:[{g:BELL,r:'',l:'',s:[['The Distance Geometry of Music (Demaine et al.), p. 3','https://arxiv.org/pdf/0705.4085#page=3']]}]},
+ gahu:{name:'gahu, ghana',v:[{g:'x..x..x...x...x.',r:'',l:'',s:[ring]}]},
+ fumefume:{name:'fume-fume, ghana',v:[{g:'x.x.x..x.x..',r:'',l:'',s:[ring]}]},
+ shiko:{name:'shiko, nigeria',v:[{g:'x...x.x...x.x...',r:'',l:'',s:[ring]}]},
+ soukous:{name:'soukous, congo',v:[{g:'x..x..x...xx....',r:'',l:'',s:[ring]}]}};
+const version=()=>TOQUES[st.toque].v[st.ver];
+/* color, number color, volume, pan. The sounds are in kits.js */
+const TRACKS=[
+ ['#f2b632','#1a1226',62,0],['#e4572e','#fff',66,-22],['#f3a98c','#1a1226',62,22],
+ ['#2f9e6e','#fff',85,0],['#e8477c','#fff',70,8],['#6a4fd0','#fff',65,-8],
+ ['#efe0c2','#1a1226',45,18],['#36b3c6','#1a1226',40,-28]
+].map(([color,fg,vol,pan])=>({color,fg,vol,pan}));
+const N=TRACKS.length, OWN=3; // the first three belong to the toque: gã, rumpi and lé
+const label=i=>i<OWN?['I','II','III'][i]:i-OWN+1; // Roman numerals for the toque, 1 to 5 for the written tracks
+
+/* ---------- State. t[track][beat] = strengths of the steps in that beat ---------- */
+const $=i=>document.getElementById(i), none=n=>Array(n).fill(0), KEY='toque-machine-1';
+const DIVS={'1/4':1,'1/8.':.75,'1/8':.5,'1/8t':1/3,'1/16':.25};
+// the written tracks start empty: the rum is yours
+let st={v:1,kit:'afro',snd:none(N),toque:'ijexa',ver:2,bars:1,bpm:80,swing:0,fx:{div:'1/8.',dv:35,rv:35,rev:1.2},
+ t:Array.from({length:N-OWN},()=>Array.from({length:4},()=>none(4))),
+ mix:TRACKS.map(T=>({v:T.vol,m:0,s:0,d:0,r:0}))};
+const num=(v,a,b)=>typeof v==='number'&&v>=a&&v<=b;
+const goodT=(t,bars)=>Array.isArray(t)&&t.length===N-OWN&&t.every(x=>x.length===bars*4&&x.every(b=>DIVISIONS.includes(b.length)&&b.every(v=>num(v,0,LOUD))));
+try{const s=JSON.parse(localStorage.getItem(KEY)),gone={aluja:'vassi',avamunha:'congo'}[s?.toque];if(gone){s.toque=gone;s.ver=0} // toques that left the list: what was written stays
+ if(s?.t?.length===8){try{localStorage.setItem(KEY+'-8-tracks',JSON.stringify(s))}catch{}s.t.length=N-OWN;s.mix.length=N;s.snd&&(s.snd.length=N);delete s.view} // it had eight written tracks
+ if(s&&Object.hasOwn(TOQUES,s.toque)&&TOQUES[s.toque].v[s.ver]&&BARS.includes(s.bars)&&goodT(s.t,s.bars)&&num(s.bpm,40,220)&&num(s.swing,0,60)&&s.fx.div in DIVS&&num(s.fx.dv,0,100)&&num(s.fx.rv,0,100)&&num(s.fx.rev,.2,6)&&s.mix.length===N&&s.mix.every(x=>num(x.v,0,100)))st=s}catch{}
+if(!Object.hasOwn(KITS,st.kit))st.kit='afro';
+st.snd=Array.from({length:N},(_,i)=>{const x=st.snd?.[i];return x&&Object.hasOwn(KITS,x.k)&&Object.hasOwn(KITS[x.k].sounds,x.id)?x:0});
+/* A track follows the kit, or keeps a sound chosen for it: snd[i] = {k: kit, id: sound}.
+   The toque tracks do not follow the kit: they play the Afro-Brazilian sounds until another is chosen */
+const homeKit=i=>i<OWN?'afro':st.kit, soundOf=i=>st.snd[i]||{k:homeKit(i),id:kitTracks(homeKit(i))[i]}, nameOf=i=>{const x=soundOf(i);return KITS[x.k].sounds[x.id][1].replace(/ \*$/,'')};
+const allSounds=()=>TRACKS.map((_,i)=>{const x=soundOf(i);return x.k+'/'+x.id});
+const save=()=>{soon();try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
+const past=[],future=[],snap=()=>JSON.stringify({t:st.t,bars:st.bars});
+const remember=()=>{past.push(snap());if(past.length>100)past.shift();future.length=0};
+const travel=(a,b)=>{if(!a.length)return;b.push(snap());Object.assign(st,JSON.parse(a.pop()));ui()};
+
+/* The toque columns are worked out from the selection and never stored with the written ones.
+   guide = strengths, as in any track; strokes = which stroke each hit is */
+let guide,strokes;
+function setGuide(){const V=version(),cut=s=>{const n=s.length/4;return[0,1,2,3].map(b=>[...s.slice(b*n,b*n+n)])};
+ strokes=[V.g,V.r,V.l].map(s=>cut(s||'....'));guide=strokes.map(t=>t.map(b=>b.map(c=>({'.':0,s:.55}[c]??1))))}
+const mod=(a,b)=>(a%b+b)%b, beats=()=>st.bars*4;
+const cell=(i,b)=>i<OWN?guide[i][mod(b,4)]:st.t[i-OWN][mod(b,beats())];
+const strokeAt=(i,b,k)=>i<OWN?strokes[i][mod(b,4)][k]:'x';
+const LOOK={x:1,p:1,a:.82,o:1,s:.5,m:.36}; // size of the point of each stroke
+const at=(k,n)=>(k+(k&1&&n%2===0?st.swing/100:0))/n; // where step k sits inside its beat
+
+/* ---------- Audio, from Dream Machine V. Position is counted in beats. ---------- */
+let ctx,lim,master,gains=[],pans=[],gates=[],sends=[],voices=new Set(),buffers=[],echo,dIn,rIn,dOut,rOut,room,roomFor=0,roomTimer;
+let playing=false,basePos=0,baseT=0,doneP=0,clicking=false,recording=false,glide=null;const padT=Array(N).fill(-9e9),skip=new Set();
+let brake=null,hand=null,tapeNode=null,worklets,tapeKey='',tapeBeat=0,tapeJob=null,tapeT;
+/* A sound is fetched and decoded, or synthesized, the first time it is needed; the previous ones play until the new ones are ready */
+const files={},banks={};let loaded=[],openHat=null;
+const fetchSound=x=>{const[k,id]=x.split('/'),f=KITS[k].sounds[id][0];return files[x]??=typeof f!=='string'?Promise.resolve(f):fetch(`sounds/${k}/${f}.wav`).then(q=>{if(!q.ok)throw q.status;return q.arrayBuffer()}).catch(e=>{delete files[x];throw e})};
+const loadSound=x=>banks[x]??=fetchSound(x).then(async f=>{
+ if(Array.isArray(f)){await new Promise(q=>setTimeout(q));const d=render(f,ctx.sampleRate,KITS[x.split('/')[0]]),buf=ctx.createBuffer(1,d.length,ctx.sampleRate);buf.copyToChannel(d,0);return{buf,gain:1}}
+ const buf=await ctx.decodeAudioData(f.slice(0));let peak=.01;for(const v of buf.getChannelData(0))peak=Math.max(peak,Math.abs(v));return{buf,gain:1/peak}}).catch(e=>{delete banks[x];throw e});
+// a sound chosen for a toque track serves every stroke: the low one is the same sound, lower
+function retune({buf,gain},q){const a=buf.getChannelData(0),n=Math.floor((a.length-1)/q),out=ctx.createBuffer(1,n,buf.sampleRate),o=out.getChannelData(0);for(let i=0;i<n;i++){const p=i*q,j=p|0;o[i]=a[j]+(a[j+1]-a[j])*(p-j)}return{buf:out,gain}}
+const voice=(i,c='x')=>buffers[i]?.[c]||buffers[i]?.x;
+const strokeSounds=()=>STROKES.flatMap((S,i)=>st.snd[i]?[]:Object.values(S).map(id=>'afro/'+id));
+async function useKit(){
+ const want=allSounds(),extra=strokeSounds(),key=want.join();try{if(!ctx)return void await Promise.all([...want,...extra].map(fetchSound));
+  const b=await Promise.all(want.map(loadSound));await Promise.all(extra.map(loadSound));const own=await Promise.all(STROKES.map(async(S,i)=>st.snd[i]?{x:b[i],o:retune(b[i],.75)}:Object.fromEntries(await Promise.all(Object.entries(S).map(async([c,id])=>[c,await loadSound('afro/'+id)])))));
+  if(key!==allSounds().join())return;buffers=b.map((x,i)=>i<OWN?own[i]:{x});loaded=want;soon()}
+ catch{note('Some sounds did not load. Choose the sound again.',6000)}
+}
+useKit();
+const rate=()=>st.bpm/60, posAt=t=>playing?basePos+Math.max(0,t-baseT)*rate():basePos;
+const livePos=()=>posAt(ctx?ctx.currentTime-(ctx.outputLatency||0):0);
+let loading;
+function audio(){
+ if(!ctx){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  ctx=new(window.AudioContext||window.webkitAudioContext)();
+  lim=ctx.createDynamicsCompressor();lim.threshold.value=-8;lim.ratio.value=8;lim.attack.value=.002;lim.release.value=.12;
+  master=ctx.createGain();master.gain.value=.8;master.connect(lim).connect(ctx.destination);
+  gains=TRACKS.map(()=>ctx.createGain());
+  pans=gains.map((g,i)=>{const p=ctx.createStereoPanner?.();if(!p){g.connect(master);return g}p.pan.value=TRACKS[i].pan/100;g.connect(p).connect(master);return p});
+  gates=gains.map(g=>{const x=ctx.createGain();x.connect(g);return x});
+  dIn=ctx.createGain();rIn=ctx.createGain();dOut=ctx.createGain();rOut=ctx.createGain();dOut.connect(master);rOut.connect(master);
+  echo=ctx.createDelay(2);const back=ctx.createGain(),lp=ctx.createBiquadFilter(),hp=ctx.createBiquadFilter();back.gain.value=.42;lp.frequency.value=4200;hp.type='highpass';hp.frequency.value=180;
+  echo.delayTime.value=DIVS[st.fx.div]*60/st.bpm;dIn.connect(echo).connect(lp).connect(hp).connect(back).connect(echo);hp.connect(dOut);
+  sends=pans.map(p=>[dIn,rIn].map(to=>{const x=ctx.createGain();x.gain.value=0;p.connect(x).connect(to);return x}));mix();worklets=loadWorklets().catch(()=>{});
+  loading=Promise.all([worklets,useKit()]).then(soon);
+ }
+ return Promise.all([ctx.state!=='running'&&ctx.resume(),loading]);
+}
+function newRoom(){
+ const T=roomFor=st.fx.rev,sr=ctx.sampleRate,n=Math.ceil(sr*T),b=ctx.createBuffer(2,n,sr),pre=Math.round(sr*.012);
+ for(let c=0;c<2;c++){const d=b.getChannelData(c);let low=0;for(let i=pre;i<n;i++){const u=(i-pre)/(n-pre);low+=(Math.random()*2-1-low)*(.75-.6*u);d[i]=low*10**(-3*u)*Math.min(1,(i-pre)/(sr*.004))}}
+ const v=ctx.createConvolver(),g=ctx.createGain(),t=ctx.currentTime,old=room;v.buffer=b;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.06);rIn.connect(v).connect(g).connect(rOut);
+ if(old){old.g.gain.setTargetAtTime(0,t,.05);setTimeout(()=>{try{rIn.disconnect(old.v)}catch{}old.g.disconnect()},500)}room={v,g};
+}
+function mix(){
+ if(!ctx)return;const t=ctx.currentTime,solo=st.mix.some(x=>x.s),go=(p,v,c=.012)=>p.setTargetAtTime(v,t,c);
+ st.mix.forEach((x,i)=>{go(gains[i].gain,x.m||(solo&&!x.s)?0:(x.v/100)**1.5);go(sends[i][0].gain,x.d?.55:0);go(sends[i][1].gain,x.r?2:0)});
+ go(dOut.gain,st.fx.dv/50);go(rOut.gain,st.fx.rv/50);go(echo.delayTime,DIVS[st.fx.div]*60/st.bpm,.04);
+ if(roomFor!==st.fx.rev){clearTimeout(roomTimer);if(room)roomTimer=setTimeout(newRoom,120);else newRoom()}
+}
+function hit(i,t,force=1,live,stroke){
+ const s=voice(i,stroke);if(!s)return;const src=ctx.createBufferSource(),v=ctx.createGain();src.buffer=s.buf;v.gain.value=s.gain*force**1.5;src.connect(v).connect(live?gains[i]:gates[i]);src.start(t);
+ // the two hi-hats choke each other
+ const id=/^(?!latin|afro).*\/(ch|oh)/.exec(loaded[i])?.[1];if(id){if(openHat){openHat.gain.cancelScheduledValues(t);openHat.gain.setTargetAtTime(0,t,.006);openHat=null}if(id==='oh')openHat=v}
+ if(!live){voices.add(src);src.onended=()=>voices.delete(src)}
+}
+function tock(t,b){const[f,l]=mod(b,4)?[990,.16]:[1760,.45],o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(l,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.06);voices.add(o);o.onended=()=>voices.delete(o)}
+// plays every step between the last position scheduled and a little ahead of now
+function tick(){
+ if(!playing)return;const now=ctx.currentTime,end=posAt(now)+(document.hidden?1.6:.12)*rate(),from=doneP;if(end<=from)return;
+ for(let b=Math.floor(from);b<end;b++){
+  const when=p=>Math.max(now,baseT+(p-basePos)/rate());
+  if(clicking&&b>=from)tock(when(b),b);
+  for(let i=0;i<N;i++){const c=cell(i,b);for(let k=0;k<c.length;k++){const p=b+at(k,c.length);if(c[k]&&p>=from&&p<end&&!skip.delete(i+':'+b+':'+k)&&(p-posAt(now))/rate()>-.05)hit(i,when(p),c[k],false,strokeAt(i,b,k))}}
+ }
+ doneP=end;
+}
+/* ---------- Scratch and tape stop ----------
+   In both the sound comes from a "tape": the whole loop, already mixed, read at the speed of the wheels.
+   It is mixed again shortly after each change, one track at a time, so that the rhythm never waits for it. */
+const gate=v=>gates.forEach(x=>{x.gain.cancelScheduledValues(ctx.currentTime);x.gain.setTargetAtTime(v,ctx.currentTime,.004)});
+async function loadWorklets(){
+ try{await ctx.audioWorklet.addModule('worklets.js')}
+ catch{const u=URL.createObjectURL(new Blob([await(await fetch('worklets.js')).text()],{type:'text/javascript'}));await ctx.audioWorklet.addModule(u)}
+ const n=new AudioWorkletNode(ctx,'tape',{numberOfInputs:0,outputChannelCount:[6],channelCountMode:'explicit',channelInterpretation:'discrete'}),x=ctx.createChannelSplitter(6);n.connect(x);
+ [master,dIn,rIn].forEach((to,k)=>{const m=ctx.createChannelMerger(2);x.connect(m,2*k,0);x.connect(m,2*k+1,1);m.connect(to)});tapeNode=(m,move)=>n.port.postMessage(m,move||[]);
+}
+const tapeWants=()=>JSON.stringify([loaded.join(),st.toque,st.ver,st.bars,st.bpm,st.swing,st.t,st.mix]);
+function soon(){clearTimeout(tapeT);if(tapeNode)tapeT=setTimeout(tape,300)}
+function tape(){
+ const key=tapeWants();if(key===tapeKey)return Promise.resolve();if(tapeJob?.key===key)return tapeJob.done;
+ const job=tapeJob={key},sr=ctx.sampleRate,n=beats(),spb=sr*60/st.bpm,len=Math.round(spb*n),solo=st.mix.some(x=>x.s);
+ return job.done=(async()=>{
+  const out=Array.from({length:6},()=>new Float32Array(len));
+  for(let i=0;i<N;i++){
+   const m=st.mix[i];if(!voice(i)||m.m||(solo&&!m.s)||!m.v)continue;
+   const a=(TRACKS[i].pan/100+1)*Math.PI/4,sides=[Math.cos(a),Math.sin(a)];
+   for(let b=0;b<n;b++){const c=cell(i,b);for(let k=0;k<c.length;k++){if(!c[k])continue;const s=voice(i,strokeAt(i,b,k)),data=s.buf.getChannelData(0),from=Math.round((b+at(k,c.length))*spb)%len,vol=s.gain*(c[k]*m.v/100)**1.5;
+    [1,m.d?.55:0,m.r?2:0].forEach((send,q)=>{if(send)for(let h=0;h<2;h++){const o=out[2*q+h],v=vol*send*sides[h];for(let j=0,p=from;j<data.length;j++){o[p]+=data[j]*v;if(++p===len)p=0}}})}}
+   await new Promise(r=>setTimeout(r));if(tapeJob!==job)return tapeJob.done;
+  }
+  tapeNode({tape:out},out.map(x=>x.buffer));tapeKey=key;tapeBeat=spb;tapeJob=null;
+ })();
+}
+// the hand holds a wheel while the clock keeps running, muted; letting go falls back in time
+async function grab(e,w){
+ const h=hand={p:viewPos(),w,t:turnOf(e,w)};glide=brake=null;if(!tapeNode)return;
+ gate(0);tapeNode({mode:0});await tape();if(hand!==h)return;
+ h.lag=posAt(ctx.currentTime)-livePos();h.on=true;tapeNode({mode:1,start:(h.p+h.lag)*tapeBeat,aim:(h.p+h.lag)*tapeBeat});
+}
+function scratch(e){const t=turnOf(e,hand.w);hand.p-=swing1(t-hand.t)*wheels[hand.w].s*span(hand.w);hand.t=t;if(hand.on)tapeNode({mode:1,aim:(hand.p+hand.lag)*tapeBeat})}
+function release(){const p=hand.p;hand=null;if(tapeNode){tapeNode({mode:0});gate(playing?1:0)}roll(p)}
+const rebase=f=>{if(playing){const t=ctx.currentTime;if(t>baseT){basePos=posAt(t);baseT=t}}f()};
+setInterval(tick,25);document.addEventListener('visibilitychange',tick);
+for(const x of['touchend','pointerup','keydown'])document.addEventListener(x,()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})},true);
+let starting=false;
+async function toggle(){
+ if(playing){
+  if(hand)release();const t=ctx.currentTime,seen=viewPos();
+  // a tape stop: the loop slows down with the wheels, which then rest where they stopped
+  if(tapeNode&&tapeKey===tapeWants())tapeNode({mode:2,start:posAt(t)*tapeBeat,T:BRAKE});
+  gate(0);voices.forEach(v=>{try{v.stop(t+.03)}catch{}});playing=false;basePos=seen+rate()*BRAKE/2;glide=cursor=picked=null;brake={p:seen,rate:rate(),t0:performance.now()};transport();return}
+ if(starting)return;starting=true;await audio();starting=false;
+ const seen=viewPos();basePos=0;brake=glide=null; // play always starts on beat 1
+ tapeNode?.({mode:0});gate(1);
+ skip.clear();doneP=basePos-1e-9;baseT=ctx.currentTime+.06;playing=true;roll(seen);tick();transport();
+}
+function viewPos(){
+ if(hand)return hand.p;
+ if(brake){const x=(performance.now()-brake.t0)/1000/BRAKE,p=brake.p+brake.rate*BRAKE*(Math.min(1,x)-Math.min(1,x)**2/2);if(x<1)return p;brake=null;dirty=true}
+ if(glide){const u=(performance.now()-glide.t0)/320;if(u<1)return livePos()+glide.off*(1-u)**3;glide=null}
+ return livePos();
+}
+// eases the view from one place to where the clock is, by the shortest way around the loop
+function roll(from){const n=beats();let off=from-livePos();off-=Math.round(off/n)*n;glide=calm.matches?null:{off,t0:performance.now()};dirty=true}
+function home(p){basePos=0;cursor=picked=null;roll(p)}
+async function pad(i){
+ await audio();const t=ctx.currentTime;
+ if(recording&&playing&&i>=OWN){
+  const p=livePos();let best=null;for(let b=Math.floor(p)-1;b<=Math.floor(p)+1;b++)cell(i,b).forEach((_,k,c)=>{const d=Math.abs(b+at(k,c.length)-p);if(!best||d<best.d)best={d,b,k,p:b+at(k,c.length)}});
+  const c=cell(i,best.b);if(!c[best.k]){remember();c[best.k]=1;if(best.p>=doneP)skip.add(i+':'+best.b+':'+best.k);buttons();save()}
+ }
+ hit(i,t,1,true);padT[i]=performance.now();dirty=true;
+}
+/* Pulling the ball of a track down, on its needle or in the mixer, clears that track. Undo brings it back */
+const PULL=26, pulls=none(N); // pixels to pull; how far each ball is now
+function clearTrack(i){
+ if(i<OWN)return locked();const t=st.t[i-OWN];if(!t.some(b=>b.some(Boolean)))return;
+ navigator.vibrate?.(8);remember();st.t[i-OWN]=t.map(b=>none(b.length));ui();note(`Track ${label(i)} cleared. Undo brings it back.`,3000);
+}
+// returns true when the pull is complete
+function pull(i,dy){pulls[i]=Math.max(0,Math.min(PULL,dy));dirty=true;if(dy<PULL)return false;pulls[i]=0;clearTrack(i);return true}
+async function preview(i,v){padT[i]=performance.now();if(!playing){await audio();hit(i,ctx.currentTime,v,true)}}
+
+/* ---------- WAV recording: everything that leaves the limiter, in 16-bit stereo ---------- */
+const MAX_TAKE=600; // seconds
+let take=null,pending=null;
+async function startTake(){
+ const k=take={parts:[],t0:0};await audio();
+ try{
+  const n=new AudioWorkletNode(ctx,'recorder',{channelCount:2,channelCountMode:'explicit'});
+  const done=new Promise(ok=>n.port.onmessage=e=>e.data?k.parts.push(e.data):ok());
+  k.stop=()=>{n.port.postMessage(1);return done.then(()=>{lim.disconnect(n);n.disconnect()})};k.node=n;
+ }catch{
+  const n=ctx.createScriptProcessor(4096,2,1);n.onaudioprocess=e=>{const L=e.inputBuffer.getChannelData(0),R=e.inputBuffer.getChannelData(1),b=new Int16Array(8192);for(let i=0;i<4096;i++){b[2*i]=Math.max(-1,Math.min(1,L[i]))*32767;b[2*i+1]=Math.max(-1,Math.min(1,R[i]))*32767}k.parts.push(b)};
+  k.stop=async()=>{await new Promise(r=>setTimeout(r,120));lim.disconnect(n);n.disconnect()};k.node=n;
+ }
+ lim.connect(k.node);k.node.connect(ctx.destination);k.t0=ctx.currentTime;k.timer=setInterval(()=>{takeUi();if(ctx.currentTime-k.t0>=MAX_TAKE)stopTake()},250);takeUi();
+ if(!playing)note('Recording. The file starts at the first sound.',4000);
+}
+async function stopTake(){
+ const k=take;if(!k?.stop||k.ending)return;k.ending=true;clearInterval(k.timer);await k.stop();take=null;
+ // silence before the first sound is dropped, so the file starts on the beat
+ let p=0,i=0;for(;p<k.parts.length;p++){i=k.parts[p].findIndex(v=>v>3||v<-3);if(i>=0)break}
+ if(p===k.parts.length){takeUi();return note('Nothing sounded during the recording.',4000)}
+ k.parts=[k.parts[p].subarray(i-i%2),...k.parts.slice(p+1)];
+ const size=k.parts.reduce((a,x)=>a+x.byteLength,0),h=new DataView(new ArrayBuffer(44)),sr=ctx.sampleRate,put=(at,s)=>[...s].forEach((c,j)=>h.setUint8(at+j,c.charCodeAt()));
+ put(0,'RIFF');h.setUint32(4,36+size,true);put(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,2,true);h.setUint32(24,sr,true);h.setUint32(28,sr*4,true);h.setUint16(32,4,true);h.setUint16(34,16,true);put(36,'data');h.setUint32(40,size,true);
+ const d=new Date(),two=v=>String(v).padStart(2,'0');
+ pending={name:`toque-${st.toque}-${st.bpm}bpm-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`,parts:[new Uint8Array(h.buffer),...k.parts.map(x=>new Uint8Array(x.buffer,x.byteOffset,x.byteLength))]};
+ await saveTake();
+}
+// a zip with one stored file: Claude artifacts cannot save .wav, but can save .zip
+function zip(name,parts){
+ const table=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});let crc=0xffffffff,size=0;
+ for(const p of parts){size+=p.length;for(let i=0;i<p.length;i++)crc=table[(crc^p[i])&255]^(crc>>>8)}crc=(crc^0xffffffff)>>>0;
+ const id=new TextEncoder().encode(name),d=new Date(),time=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,day=(d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate();
+ const make=(n,f)=>{const v=new DataView(new ArrayBuffer(n));f(v);return new Uint8Array(v.buffer)},common=(v,o)=>{v.setUint16(o,20,true);v.setUint16(o+6,time,true);v.setUint16(o+8,day,true);v.setUint32(o+10,crc,true);v.setUint32(o+14,size,true);v.setUint32(o+18,size,true);v.setUint16(o+22,id.length,true)};
+ const head=make(30,v=>{v.setUint32(0,0x04034b50,true);common(v,4)}),dir=make(46,v=>{v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);common(v,6)}),end=make(22,v=>{v.setUint32(0,0x06054b50,true);v.setUint16(8,1,true);v.setUint16(10,1,true);v.setUint32(12,46+id.length,true);v.setUint32(16,30+id.length+size,true)});
+ return new Blob([head,id,...parts,dir,id,end],{type:'application/zip'});
+}
+const claudeSave=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
+async function saveTake(){
+ const f=pending;takeUi();if(!f)return;
+ try{
+  const d=claudeSave&&await Promise.race([claudeSave,new Promise(r=>setTimeout(r,4000,null))]);
+  if(d)await d.save({filename:f.name+'.zip',data:zip(f.name+'.wav',f.parts)});
+  else{const a=document.createElement('a'),u=URL.createObjectURL(new Blob(f.parts,{type:'audio/wav'}));a.href=u;a.download=f.name+'.wav';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+  if(pending===f)pending=null;note(d?'Saved. The WAV is inside the zip.':'WAV saved.',5000);
+ }catch(e){note(e?.code==='declined'?'Not saved. The recording is still here: tap save wav.':e?.code==='host_unavailable'?'This app cannot save files. Open the page in a browser.':'Could not save. Tap save wav to try again.')}
+ takeUi();
+}
+function takeUi(){const on=take&&!take.ending,s=on&&take.t0?Math.floor(ctx.currentTime-take.t0):0;press('wav',on);$('wav').textContent=on?`stop ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:pending?'save wav':'record wav';$('toss').hidden=!pending}
+
+/* ---------- The two wheels ----------
+   Left: the toque, Right: what is written. Both turn once every VIEW beats.
+   The sun stands between them, a little above their centers, and its two rays are the needles.
+   The wheels mirror each other: both carry their steps toward the sun. */
+const cv=$('belt'),g=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion: reduce)'),TAU=Math.PI*2;
+let W=0,H=0,D=1,dirty=true,cursor=null,picked=null,suns=[],star={x:0,y:0,r:0};const sky=document.createElement('canvas');
+const wheels=[{s:-1,hole:.46,from:0,n:OWN},{s:1,hole:.38,from:OWN,n:N-OWN}].map(w=>({...w,x:0,y:0,R:0,a:0,plate:document.createElement('canvas')}));
+const span=()=>VIEW, wheelOf=i=>i<OWN?0:1, swing1=t=>t-Math.round(t);
+const bandOf=w=>w.R*(EDGE-w.hole)/w.n, ringOf=i=>{const w=wheels[wheelOf(i)];return w.R*EDGE-bandOf(w)*(i-w.from+.5)};
+/* Airbrush, from Dream Machine V: each gradient is half smooth blend, half random stipple, as in screen prints */
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), NIGHT=rgb('#10091c'), CREAM='#efe6f4';
+const soft=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const spray=(from,to,m,o,i)=>{const e=m*.5+(Math.random()<m?.5:0);for(let c=0;c<3;c++)o[i+c]=from[c]+(to[c]-from[c])*e+(Math.random()-.5)*14;o[i+3]=255};
+function paint(canvas,w,h,px){canvas.width=w;canvas.height=h;const c=canvas.getContext('2d'),im=c.createImageData(w,h);for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4)px(x,y,im.data,i);c.putImageData(im,0,0);return canvas}
+/* The beads on the needles: a clean flat circle, the grain inside it. Green for the toque, pink for the written tracks */
+const SUNS=[['#25c4ab','#0b5f63','#f4fffb'],['#ff7da6','#c02462','#1a0a16']];
+function disc(d,top,low){const a=rgb(top),b=rgb(low);d=Math.max(8,Math.round(d));const k=d/2;return paint(document.createElement('canvas'),d,d,(x,y,o,i)=>{const q=Math.hypot((x+.5)/k-1,(y+.5)/k-1);if(q>1)return;spray(a,b,soft(.25,1.1,y/d),o,i);o[i+3]=255*Math.min(1,(1-q)*k*.8)})}
+// a wheel: night, with one grainy ring per track that brightens and fades around the turn, and a coloured rim
+function plateArt(w){
+ const px=Math.min(1100,Math.round(w.R*2.02)),c0=px/2,r0=px/2.02,cols=TRACKS.slice(w.from,w.from+w.n).map(T=>rgb(T.color).map(v=>Math.min(255,v*1.08+8))),rim=rgb(w.from?'#7a2a78':'#14695f'),band=(EDGE-w.hole)/w.n,thick=w.from?.1:.07;
+ paint(w.plate,px,px,(x,y,o,i)=>{
+  const dx=x+.5-c0,dy=y+.5-c0,q=Math.hypot(dx,dy)/r0;if(q>1.004)return;
+  const a=Math.atan2(dy,dx),z=q+(Math.random()-.5)*.003;let m=0,col=rim;
+  if(z>EDGE+.014)m=.25+.5*soft(-.4,1,Math.cos(a*2+.8));
+  else if(z>w.hole&&z<EDGE){const t=(EDGE-z)/band,n=Math.min(w.n-1,t|0);if(Math.abs(t-n-.5)<thick){col=cols[n];m=.32+.68*soft(-.8,.5,Math.cos(a-n*2.4+.6))}}
+  else if(z<w.hole*.93)m=.34*soft(w.hole*.55,w.hole*.93,z);
+  spray(NIGHT,col,m,o,i);o[i+3]=255*Math.max(0,Math.min(1,(1.004-q)*r0));
+ });
+}
+// the background: night, a burst of light from the sun, low waves, and the two great circles that cross around it
+function skyArt(){
+ const black=rgb('#0b0714'),wine=rgb('#8f2a78'),gold=rgb('#e9b23c'),waves=['#3a1f7a','#14695f','#3f9a5b'].map(rgb),R=wheels[0].R,len=Math.max(W*.42,H*.3)/TAU,tall=H>W;
+ paint(sky,W,H,(x,y,o,i)=>{
+  const v=y/H;for(let k=2;k>=0;k--){const top=(tall?.8:.74)+k*.085-Math.cos((x-W/2)/len+k*.9)*.028;if(v>top)return spray(black,waves[k],soft(-.03,.2,v-top)*.7,o,i)}
+  const dx=x-star.x,dy=y-star.y,q=Math.hypot(dx,dy)/(R*2.5),ray=Math.cos(Math.atan2(dy,dx)*16)>0?1:.45;
+  if(Math.random()<.00022*(1-Math.min(1,q))+.00028)return spray(rgb('#ffffff'),gold,.2,o,i);
+  const glow=soft(.27,.02,q);if(Math.random()<glow*.8)return spray(wine,gold,glow,o,i);
+  spray(black,wine,soft(1.05,.1,q)*ray,o,i);
+ });
+ const c=sky.getContext('2d');c.strokeStyle=CREAM;c.lineWidth=Math.max(1,D);c.globalAlpha=.4;for(const w of wheels){c.beginPath();c.arc(w.x,w.y,w.R*1.36,0,TAU);c.stroke()}
+}
+let sizeT;
+function size(){
+ const b=cv.getBoundingClientRect();if(!b.width)return;D=Math.min(2,devicePixelRatio||1);W=cv.width=Math.round(b.width*D);H=cv.height=Math.round(b.height*D);
+ // side by side; on a narrow screen one above the other, with the sun still between them
+ const side=b.width>620,R=side?Math.min(H*.455,W*.222):Math.min(W*.455,H*.222),far=R*1.2,mid=side?H*.53:H/2;
+ wheels.forEach((w,j)=>{const q=j?1:-1;w.R=R;w.x=side?W/2+q*far:W/2;w.y=side?mid:H/2+q*far});
+ star={x:W/2,y:side?mid-R*.34:H/2,r:R*.08};for(const w of wheels){w.a=Math.atan2(star.y-w.y,star.x-w.x);plateArt(w)}
+ skyArt();suns=[...SUNS.map(([a,c])=>disc(44*D,a,c)),disc(44*D,'#ffffff','#ffd9e6'),disc(star.r*2,'#ffd65a','#e4572e')];dirty=true;
+}
+const circle=(x,y,r)=>{g.beginPath();g.arc(x,y,Math.max(.1,r),0,TAU)};
+const angleOf=(j,p,pos)=>wheels[j].a+wheels[j].s*(p-pos)/span(j)*TAU;
+const BEHIND=.1; // part of the turn that shows what has already played
+function draw(){
+ requestAnimationFrame(draw);const now=performance.now();if(!W)return;
+ if(!playing&&!brake&&!hand&&!glide&&!dirty&&now-Math.max(...padT)>300)return;dirty=false;
+ const pos=viewPos(),solo=st.mix.some(x=>x.s),moving=playing||brake||hand;
+ g.globalAlpha=1;g.drawImage(sky,0,0);
+ let one=0;
+ wheels.forEach((w,j)=>{
+  const V=span(j),R=w.R,band=bandOf(w),cycle=j?beats():4,long=cycle>V,first=pos-BEHIND*V,last=first+V;
+  g.save();g.translate(w.x,w.y);g.rotate(-w.s*pos/V*TAU);const k=R*1.01;g.drawImage(w.plate,-k,-k,2*k,2*k);g.restore();
+  // bars, and the start of the cycle: a bright line from the center to the rim
+  for(let b=Math.ceil(first);b<last;b++){const start=!mod(b,cycle);if(!start&&mod(b,4))continue;const a=angleOf(j,b,pos),x=Math.cos(a),y=Math.sin(a);
+   g.globalAlpha=start?1:.35;g.strokeStyle=start?'#ff5f93':CREAM;g.lineWidth=(start?4:1.2)*D;g.beginPath();g.moveTo(w.x+x*R*w.hole,w.y+y*R*w.hole);g.lineTo(w.x+x*R*.99,w.y+y*R*.99);g.stroke();
+   if(start){g.strokeStyle='#fff3f8';g.lineWidth=1.4*D;g.stroke();if(moving&&pos>=b&&pos<b+.8)one=Math.max(one,1-(pos-b)/.8)}}
+  for(let i=w.from;i<w.from+w.n;i++){
+   const T=TRACKS[i],r=ringOf(i),quiet=st.mix[i].m||(solo&&!st.mix[i].s)?.3:1,shape=[];let glow=Math.max(0,1-(now-padT[i])/220);
+   for(let b=Math.floor(first);b<last;b++){const c=cell(i,b),n=c.length,dot=Math.min(band*.4,r*TAU/(V*n)*.43);
+    for(let k=0;k<n;k++){
+     const p=b+at(k,n);if(p<first||p>=last)continue;const a=angleOf(j,p,pos),x=w.x+Math.cos(a)*r,y=w.y+Math.sin(a)*r,v=c[k],age=pos-p;
+     // on a loop longer than the turn, steps fade out after the needle and fade in at the far end
+     const see=long?(age>0?1-age/(BEHIND*V):Math.min(1,(last-p)/(V*.06))):1;
+     if(v){
+      const s=strokeAt(i,b,k),lit=moving&&age>=0&&age<.4?1-age/.4:0,z=(i<OWN?dot*LOOK[s]:dot*(v>1?1+.45*(v-1):.3+.7*v))*(1+.35*lit);if(lit)glow=Math.max(glow,lit);
+      g.globalAlpha=quiet*see;g.fillStyle='#10091c';circle(x,y,z+1.6*D);g.fill();
+      if(s==='o'){g.strokeStyle='#fff6e6';g.lineWidth=z*.42;circle(x,y,z*.78);g.stroke()}else{g.fillStyle='#fff6e6';circle(x,y,z);g.fill()}
+      if(lit){g.globalAlpha=lit*quiet;g.fillStyle=T.color;circle(x,y,z*.5);g.fill()}
+      shape.push(a);
+     }else{g.globalAlpha=see*(k?.45:.95);g.fillStyle=CREAM;circle(x,y,k?Math.max(.9*D,dot*.11):Math.max(1.5*D,dot*.2));g.fill()}
+    }
+   }
+   T.glow=glow*quiet;
+   if(T.glow>.02){g.globalCompositeOperation='screen';g.globalAlpha=T.glow*.5;g.strokeStyle=T.color;g.lineWidth=band*(j?.42:.34);circle(w.x,w.y,r);g.stroke();g.globalCompositeOperation='source-over'}
+   // the figure each track draws: its hits joined by lines, in the empty center
+   if(shape.length>1){const q=R*w.hole*(.86-.13*(i-w.from)*(j?.9:1));g.globalAlpha=quiet*(.6+.4*glow);g.strokeStyle=T.color;g.lineWidth=(1.2+1.6*glow)*D;g.lineJoin='round';g.beginPath();shape.forEach((a,k)=>g[k?'lineTo':'moveTo'](w.x+Math.cos(a)*q,w.y+Math.sin(a)*q));if(!long)g.closePath();g.stroke()}
+  }
+  g.globalAlpha=1;g.fillStyle=CREAM;circle(w.x,w.y,2.4*D);g.fill();
+  if(picked&&!moving&&wheelOf(picked.i)===j&&!cursor){const r=ringOf(picked.i),n=cell(picked.i,picked.b).length,pad=.5/n;g.globalAlpha=.9;g.strokeStyle='#fff3f8';g.lineWidth=1.5*D;const a=angleOf(j,picked.b-pad,pos),b=angleOf(j,picked.b+1-pad,pos),q=band*.46;g.beginPath();g.arc(w.x,w.y,r+q,a,b,w.s<0);g.arc(w.x,w.y,r-q,b,a,w.s>0);g.closePath();g.stroke();g.globalAlpha=1}
+  if(cursor&&wheelOf(cursor.i)===j){const c=cell(cursor.i,cursor.b),k=Math.min(cursor.k,c.length-1),a=angleOf(j,cursor.b+at(k,c.length),pos),r=ringOf(cursor.i);g.strokeStyle='#fff';g.lineWidth=2*D;circle(w.x+Math.cos(a)*r,w.y+Math.sin(a)*r,band*.46);g.stroke()}
+ });
+ // the two rays of the sun are the needles
+ g.globalAlpha=1;
+ wheels.forEach(w=>{const c=Math.cos(w.a),s=Math.sin(w.a),q=w.R*w.hole,wide=Math.max(2.2*D,w.R*.012);
+  for(const[col,more]of[['#10091c',1.6*D],['#ffe9b0',0]]){g.fillStyle=col;g.beginPath();g.moveTo(w.x+c*(q-more),w.y+s*(q-more));g.lineTo(star.x-s*(wide+more),star.y+c*(wide+more));g.lineTo(star.x+s*(wide+more),star.y-c*(wide+more));g.fill()}});
+ {const q=star.r*(1+.3*one);g.drawImage(suns[3],star.x-q,star.y-q,2*q,2*q);if(one>.02){g.globalAlpha=one*.8;g.drawImage(suns[2],star.x-q,star.y-q,2*q,2*q);g.globalAlpha=1}}
+ for(let i=0;i<N;i++){const T=TRACKS[i],[x,y]=beadAt(i),r=beadR(i)*(1+.35*T.glow),j=wheelOf(i),yy=y+pulls[i]*D;
+  // stopped on a hit, the bead turns into its point
+  const b=Math.round(pos),v=!moving&&Math.abs(pos-b)<.02&&cell(i,b)[0];
+  if(v){g.fillStyle='#10091c';circle(x,yy,r*1.35+1.6*D);g.fill();g.fillStyle='#fff6e6';circle(x,yy,r*(i<OWN?1.35:.6+.6*Math.min(1.4,v)));g.fill();continue}
+  g.drawImage(suns[j],x-r,yy-r,r*2,r*2);if(T.glow>.02){g.globalAlpha=Math.min(1,T.glow*1.2);g.drawImage(suns[2],x-r,yy-r,r*2,r*2);g.globalAlpha=1}}
+ // the numerals of the toque stand outside its wheel, each in the color of its ring, and light up when it sounds
+ g.textAlign='center';g.textBaseline='middle';{const w=wheels[0],tall=H>W,f=Math.max(15*D,w.R*.105);
+  for(let i=0;i<OWN;i++){const T=TRACKS[i],a=(tall?-160+15*i:-107+17*i)*Math.PI/180,q=w.R*1.125;g.save();g.translate(w.x+Math.cos(a)*q,w.y+Math.sin(a)*q);g.rotate(a+Math.PI/2);
+   g.font=`400 ${Math.round(f*(1+.12*T.glow))}px Georgia,"Times New Roman",serif`;g.globalAlpha=Math.min(1,(st.mix[i].m?.3:.85)+.28*T.glow);g.fillStyle=T.color;g.fillText(label(i),0,0);
+   if(T.glow>.02){g.globalAlpha=T.glow;g.fillStyle='#fff6e6';g.fillText(label(i),0,0)}g.restore()}g.globalAlpha=1}
+}
+const beadR=i=>Math.min(bandOf(wheels[wheelOf(i)])*.3,8*D);
+const beadAt=i=>{const w=wheels[wheelOf(i)],r=ringOf(i);return[w.x+Math.cos(w.a)*r,w.y+Math.sin(w.a)*r]};
+/* touch and mouse: tap = hit or split, drag a hit = strength, drag elsewhere = turn the wheels */
+let tool=0;const fingers=new Map();
+const spot=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*D,(e.clientY-r.top)*D]};
+const turnOf=(e,j)=>{const[x,y]=spot(e),w=wheels[j];return Math.atan2(y-w.y,x-w.x)/TAU};
+// what is under a point: the sun, a bead, a step of a ring, or only a wheel (its rim and center)
+function find(e){
+ const[x,y]=spot(e);if(Math.hypot(x-star.x,y-star.y)<Math.max(star.r*1.3,20*D))return{sun:true};
+ const j=wheels.findIndex(w=>Math.hypot(x-w.x,y-w.y)<w.R*1.02);if(j<0)return null;
+ const w=wheels[j],q=Math.hypot(x-w.x,y-w.y);let near=null;
+ for(let i=w.from;i<w.from+w.n;i++){const[bx,by]=beadAt(i),d=Math.hypot(x-bx,y-by);if(d<Math.min(bandOf(w)*.5,14*D)&&(!near||d<near.d))near={i,d}}
+ // stopped, a bead of a written track stands for the step under the needle, so that step can be edited
+ if(near&&(near.i<OWN||playing||tool)){if(near.i<OWN||playing)return{i:near.i,ball:true,w:j}}
+ if(near){const p=viewPos(),b=Math.round(p);if(Math.abs(p-b)<.02)return{i:near.i,b,k:0,w:j}}
+ const n=Math.floor((w.R*EDGE-q)/bandOf(w));if(n<0||n>=w.n)return{w:j};
+ let u=w.s*(turnOf(e,j)-w.a/TAU);u-=Math.floor(u);if(u>1-BEHIND)u-=1;
+ const i=w.from+n,p=viewPos()+u*span(j);let best=null;
+ for(let b=Math.floor(p)-1;b<=Math.floor(p)+1;b++)cell(i,b).forEach((_,k,c)=>{const d=Math.abs(b+at(k,c.length)-p);if(!best||d<best.d)best={d,b,k}});
+ return{i,b:best.b,k:best.k,w:j};
+}
+function split(i,b,n){const c=cell(i,b);if(c.length===n)return c;const o=none(n);c.forEach((v,k)=>{if(v){const j=Math.min(n-1,Math.round(k*n/c.length));o[j]=Math.max(o[j],v)}});return o}
+const setBeat=(i,b,v)=>{st.t[i-OWN][mod(b,beats())]=v};
+const locked=()=>note('Tracks I, II and III follow the toque. Change it in the panel below.',3500);
+function act({i,b,k}){
+ picked={i,b};dirty=true;if(i<OWN){lights();return locked()}
+ if(tool){if(cell(i,b).length===tool)return;remember();setBeat(i,b,split(i,b,tool))}
+ else{remember();const c=cell(i,b);c[k]=c[k]?0:1;if(c[k])preview(i,1)}
+ ui();
+}
+// a finger outside the wheels scrolls the page
+cv.addEventListener('touchstart',e=>{if([...e.changedTouches].some(find))e.preventDefault()},{passive:false});
+cv.addEventListener('touchmove',e=>{if(fingers.size&&e.cancelable)e.preventDefault()},{passive:false});
+cv.onpointerdown=e=>{
+ if(e.button>0)return;cursor=null;const f=find(e);if(!f)return;
+ try{cv.setPointerCapture(e.pointerId)}catch{}
+ if(f.sun)return void toggle();
+ if(f.ball){fingers.set(e.pointerId,{ball:true,i:f.i,y:e.clientY});return pad(f.i)}
+ if(hand)return;const at0={...f,x:e.clientX,y:e.clientY,e};
+ if(playing){const o={...at0,play:true};o.wait=setTimeout(()=>{if(playing&&!hand&&fingers.get(e.pointerId)===o){o.moved=true;grab(o.e,f.w)}},HOLD);fingers.set(e.pointerId,o);return}
+ const v=f.i===undefined?0:cell(f.i,f.b)[f.k];fingers.set(e.pointerId,{...at0,v:f.i>=OWN&&!tool?v:0,t:turnOf(e,f.w),moved:false});
+};
+cv.onpointermove=e=>{
+ const f=fingers.get(e.pointerId);if(!f)return;if(f.ball){if(!f.done)f.done=pull(f.i,e.clientY-f.y);return}
+ const dy=e.clientY-f.y,far=Math.hypot(e.clientX-f.x,dy)>7;
+ if(f.play){const was=f.e;f.e=e;if(!f.moved&&far&&playing&&!hand){clearTimeout(f.wait);f.moved=true;grab(was,f.w)}if(f.moved&&hand)scratch(e);return}
+ if(!f.moved&&!far)return;
+ if(!f.moved){f.moved=true;if(f.v)remember()}
+ if(f.v){const c=cell(f.i,f.b);if(f.k<c.length){c[f.k]=Math.round(Math.max(SOFT,Math.min(LOUD,f.v-dy/90))*10)/10;f.now=c[f.k];note('strength '+Math.round(f.now*100)+'%',1200)}}
+ else if(!playing){const t=turnOf(e,f.w);glide=null;basePos-=swing1(t-f.t)*wheels[f.w].s*span(f.w);f.t=t}
+ dirty=true;
+};
+cv.onpointerup=e=>{const f=fingers.get(e.pointerId);fingers.delete(e.pointerId);if(!f)return;if(f.ball){pulls[f.i]=0;dirty=true;return}clearTimeout(f.wait);if(f.play&&f.moved){if(hand)release();return}
+ if(!f.moved){if(f.i!==undefined)act(f)}else if(f.v){preview(f.i,f.now);ui()}else if(!playing){const p=basePos;basePos=Math.round(p);roll(p)}};
+cv.onpointercancel=e=>{const f=fingers.get(e.pointerId);fingers.delete(e.pointerId);clearTimeout(f?.wait);if(f?.ball){pulls[f.i]=0;dirty=true;return}if(f?.play){if(f.moved&&hand)release();return}if(f?.moved)f.v?ui():basePos=Math.round(basePos);dirty=true};
+cv.oncontextmenu=e=>e.preventDefault();
+cv.onkeydown=e=>{
+ const key=e.key;if(!/^(Arrow.*|Enter|[+=\-\[\]])$/.test(key)||e.ctrlKey||e.metaKey)return;e.preventDefault();e.stopPropagation();dirty=true;
+ if(!cursor){cursor={i:OWN,b:Math.floor(viewPos()+.01),k:0};return}
+ const c=cell(cursor.i,cursor.b),k=cursor.k=Math.min(cursor.k,c.length-1),own=cursor.i<OWN;
+ if(key==='ArrowLeft')cursor.i=mod(cursor.i-1,N);else if(key==='ArrowRight')cursor.i=mod(cursor.i+1,N);
+ else if(key==='ArrowDown'){if(++cursor.k>=c.length){cursor.b++;cursor.k=0}}
+ else if(key==='ArrowUp'){if(--cursor.k<0){cursor.b--;cursor.k=cell(cursor.i,cursor.b).length-1}}
+ else if(own)return locked();
+ else if(key==='Enter'){remember();c[k]=c[k]?0:1;if(c[k])preview(cursor.i,1);ui()}
+ else if(/[\[\]]/.test(key)){const n=DIVISIONS[DIVISIONS.indexOf(c.length)+(key===']'?1:-1)];if(n){remember();setBeat(cursor.i,cursor.b,split(cursor.i,cursor.b,n));ui()}}
+ else if(c[k]){remember();c[k]=Math.round(Math.max(SOFT,Math.min(LOUD,c[k]+(key==='-'?-.1:.1)))*10)/10;preview(cursor.i,c[k]);ui()}
+ if(!playing&&(cursor.b<basePos||cursor.b>basePos+VIEW-1)){const p=basePos;basePos=cursor.b<basePos?cursor.b:cursor.b-VIEW+1;roll(p)}
+};
+cv.onblur=()=>{cursor=null;dirty=true};
+
+/* ---------- Controls ---------- */
+const press=(id,v)=>$(id).setAttribute('aria-pressed',!!v);
+let noteT;function note(t,ms){clearTimeout(noteT);$('note').textContent=t;if(ms)noteT=setTimeout(()=>$('note').textContent='',ms)}
+function transport(){$('play').innerHTML=playing?'<svg viewBox="0 0 10 10"><path d="M1 0h3v10H1zM6 0h3v10H6z"/></svg>':'<svg viewBox="0 0 10 10"><path d="M1 0l9 5-9 5z"/></svg>';$('play').setAttribute('aria-label',playing?'Stop':'Play');dirty=true}
+/* The bar always shows a number: the split chosen, or, in hit mode, how the last beat touched is split */
+function lights(){const n=cell(...(picked?[picked.i,picked.b]:[OWN,0])).length;[0,...DIVISIONS].forEach(k=>{press('tool'+k,k===tool);$('tool'+k).classList.toggle('lit',!tool&&k===n)})}
+function buttons(){$('undo').disabled=!past.length;$('redo').disabled=!future.length;$('clear').disabled=!st.t.some(x=>x.some(b=>b.some(Boolean)))}
+// three rows in one drawing: gã, rumpi and lé
+const glyph=V=>`<svg viewBox="0 0 160 27" preserveAspectRatio="none" aria-hidden="true">${[V.g,V.r,V.l].map((p,y)=>[...(p||'')].map((c,i,a)=>{const w=160/a.length,H={x:8,p:8,a:6,o:4,s:3,m:2}[c]||1;return`<rect x="${i*w+.6}" y="${y*9.5+8-H}" width="${w-1.2}" height="${H}" fill="currentColor"${c==='.'?' opacity=".35"':''}/>`}).join('')).join('')}</svg>`;
+$('tools').innerHTML='<button id="tool0" title="Tap adds or removes a hit">hit</button><span>split beat</span>'+DIVISIONS.map(n=>`<button id="tool${n}" aria-label="Split a beat into ${n}" title="Tap a beat to split it into ${n}">${n}</button>`).join('');
+$('claves').innerHTML=Object.entries(TOQUES).map(([k,C])=>`<button id="c-${k}">${C.name}<i></i></button>`).join('');
+$('bars').innerHTML=BARS.map(n=>`<button id="bars${n}">${n*4}</button>`).join('');
+$('kit').innerHTML=[['recordings',0],['synthesis',1]].map(([g,y])=>`<optgroup label="${g}">${Object.entries(KITS).filter(([,x])=>+!!x.synth===y).map(([k,x])=>`<option value="${k}">${x.name}</option>`).join('')}</optgroup>`).join('');
+$('divs').innerHTML=Object.keys(DIVS).map((k,i)=>`<button id="div${i}">${k}</button>`).join('');
+$('tracks').innerHTML=TRACKS.map((T,i)=>`<div class="t" style="--c:${T.color};--f:${T.fg}"><button class="pad" id="pad${i}" aria-label="Play Track ${label(i)}"><span${i<OWN?' class="roman"':''}>${label(i)}</span></button><button class="snd" id="nm${i}" aria-haspopup="dialog"></button><input id="vol${i}" type="range" min="0" max="100" aria-label="Track ${label(i)} volume">${i<OWN?'<span class="lock" title="Follows the toque">toque</span>':`<select id="len${i}" aria-label="Track ${label(i)}: steps per beat" title="Steps per beat, whole track"><option value="0" disabled>mix</option>${DIVISIONS.map(n=>`<option>${n}</option>`).join('')}</select>`}${[['d','delay'],['r','reverb'],['m','mute'],['s','solo']].map(([k,n])=>`<button class="m" id="${k}${i}" aria-label="Track ${label(i)} ${n}" title="${n}">${k}</button>`).join('')}</div>`).join('');
+function ui(){
+ $('kit').value=st.kit;TRACKS.forEach((_,i)=>{const x=st.snd[i],from=x&&x.k!==homeKit(i)?' \u00b7 '+KITS[x.k].name:'',n=i<OWN&&!x?['Gã (agogô)','Rumpi (conga)','Lé (quinto)'][i]:nameOf(i)+from;$('nm'+i).textContent=$('nm'+i).title=n;$('nm'+i).setAttribute('aria-label',`Track ${label(i)} sound: ${n}`);$('pad'+i).setAttribute('aria-label','Play '+n)});
+ setGuide();const C=TOQUES[st.toque],V=version();
+ $('name').textContent=C.name;$('src').innerHTML=V.s.map(([t,u])=>`<span>${u?`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`:t}</span>`).join('')+(V.w?`<span>${V.w}</span>`:'')+(V.r?'':'<span>No rumpi or lé in the source: tracks II and III rest.</span>');
+ for(const[k,c]of Object.entries(TOQUES)){press('c-'+k,k===st.toque);$('c-'+k).lastElementChild.innerHTML=glyph(k===st.toque?V:c.v[c.d||0])}
+ $('verl').hidden=C.v.length<2;$('vers').innerHTML=C.v.length<2?'':C.v.map((x,j)=>`<button data-v="${j}" aria-pressed="${j===st.ver}">${x.n}</button>`).join('');
+ BARS.forEach(n=>press('bars'+n,n===st.bars));lights();Object.keys(DIVS).forEach((k,i)=>press('div'+i,k===st.fx.div));
+ $('bpm').value=st.bpm;$('bpmv').textContent=st.bpm;$('swing').value=st.swing;$('swingv').textContent=st.swing+'%';
+ for(const k of['dv','rv','rev']){$(k).value=st.fx[k];$(k+'v').textContent=k==='rev'?st.fx.rev.toFixed(1)+' s':st.fx[k]+'%'}
+ st.mix.forEach((x,i)=>{$('vol'+i).value=x.v;for(const k of'drms')press(k+i,x[k]);if(i>=OWN){const t=st.t[i-OWN];$('len'+i).value=t.every(b=>b.length===t[0].length)?t[0].length:0}});
+ press('rec',recording);press('click',clicking);buttons();mix();save();dirty=true;
+}
+/* Sound picker, from Dream Machine V: one folder per kit, then its sounds. It stays open to try several */
+let picking=0,folder=null;
+function pickUi(){
+ const i=picking,two=n=>String(n).padStart(2,'0'),cur=soundOf(i),kits=Object.entries(KITS).sort((a,b)=>!!a[1].synth-!!b[1].synth);
+ const head=(t,back)=>`<div class="head">${back?'<button data-back aria-label="Back to folders">\u2190</button>':''}<b>${t}</b><button data-done>done</button></div>`;
+ $('pick').innerHTML='<div class="in">'+(folder===null?head(`track ${i<OWN?`<span class="roman">${label(i)}</span>`:label(i)} \u00b7 ${nameOf(i)}`)+(st.snd[i]?`<button class="own" data-own>${i<OWN?'back to the toque sound':'follow the kit again'} (${KITS[homeKit(i)].name})</button>`:'')+['recordings','synthesis'].map((g,n)=>`<h2>${g}</h2><div class="list folders">${kits.map(([k,x],m)=>!!x.synth===!!n?`<button data-kit="${k}"${k===cur.k?' aria-current="true"':''}><i>${two(m+1)}</i>${x.name}</button>`:'').join('')}</div>`).join('')
+  :head(KITS[folder].name,true)+`<div class="list sounds">${Object.entries(KITS[folder].sounds).map(([id,[,n]],m)=>`<button data-snd="${id}" aria-pressed="${folder===cur.k&&id===cur.id}"><i>${two(m+1)}</i>${n}</button>`).join('')}</div>`)+'</div>';
+}
+function openPick(i){picking=i;folder=null;pickUi();$('pick').showModal();$('pick').scrollTop=0}
+async function choose(x){
+ const i=picking;st.snd[i]=x;ui();pickUi();await audio();await useKit();const now=soundOf(i);
+ // heard at once, unless another one was chosen meanwhile
+ if(loaded[i]===now.k+'/'+now.id&&(!x||now===x)){hit(i,ctx.currentTime,1,true);padT[i]=performance.now()}
+}
+$('pick').onclick=e=>{
+ const r=$('pick').getBoundingClientRect();if(e.detail&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))return $('pick').close();
+ const d=e.target.closest('button')?.dataset;if(!d)return;
+ if('done' in d)$('pick').close();else if('back' in d){folder=null;pickUi()}else if('own' in d)choose(0);
+ else if(d.kit){folder=d.kit;pickUi();$('pick').scrollTop=0}else if(d.snd){choose({k:folder,id:d.snd});$('pick').querySelector(`[data-snd="${d.snd}"]`)?.focus()}
+};
+const setBpm=v=>{rebase(()=>st.bpm=Math.max(40,Math.min(220,Math.round(v))));ui()};
+$('play').onclick=toggle;$('kit').onchange=e=>{st.kit=e.target.value;e.target.blur();ui();useKit();const own=st.snd.slice(OWN).filter(Boolean).length;if(own)note(own+(own>1?' tracks keep their own sounds.':' track keeps its own sound.'),4000)};$('rec').onclick=()=>{recording=!recording;ui()};
+$('wav').onclick=()=>take?stopTake():pending?saveTake():startTake().catch(()=>{take=null;takeUi();note('Could not record in this browser.',4000)});$('toss').onclick=()=>{pending=null;note('');takeUi()};
+$('undo').onclick=()=>travel(past,future);$('redo').onclick=()=>travel(future,past);
+$('clear').onclick=()=>{remember();st.t=st.t.map(x=>x.map(b=>none(b.length)));ui()};
+$('click').onclick=()=>{clicking=!clicking;ui()};
+$('zero').onclick=()=>{const p=viewPos();if(playing){basePos=0;baseT=ctx.currentTime+.03;doneP=-1e-9;skip.clear();voices.forEach(v=>{try{v.stop()}catch{}});roll(p);tick()}else home(p)};
+$('bpm').oninput=e=>setBpm(+e.target.value);$('swing').oninput=e=>{st.swing=+e.target.value;ui()};
+let taps=[];$('tap').onclick=()=>{const t=performance.now();if(t-taps.at(-1)>2000)taps=[];taps.push(t);taps=taps.slice(-6);if(taps.length>2)setBpm(60000*(taps.length-1)/(taps.at(-1)-taps[0]))};
+for(const k of['dv','rv','rev'])$(k).oninput=e=>{st.fx[k]=+e.target.value;ui()};
+Object.keys(DIVS).forEach((k,i)=>$('div'+i).onclick=()=>{st.fx.div=k;ui()});
+[0,...DIVISIONS].forEach(n=>$('tool'+n).onclick=()=>{tool=n;ui()});
+Object.keys(TOQUES).forEach(k=>$('c-'+k).onclick=()=>{if(k!==st.toque){st.toque=k;st.ver=TOQUES[k].d||0}ui()});
+$('vers').onclick=e=>{const b=e.target.closest('button');if(b){st.ver=+b.dataset.v;ui();$('vers').children[st.ver].focus()}};
+// a longer loop repeats what is written; a shorter one keeps the beginning
+BARS.forEach(n=>$('bars'+n).onclick=()=>{if(n===st.bars)return;remember();st.t=st.t.map(x=>Array.from({length:n*4},(_,b)=>[...x[b%x.length]]));st.bars=n;ui()});
+TRACKS.forEach((T,i)=>{
+ {const b=$('pad'+i),ball=b.firstElementChild;let from=null;const rest=()=>{from=null;ball.style.transform=''};
+  b.title=i<OWN?'Play':'Play. Drag down to clear the track';
+  b.onpointerdown=e=>{if(e.button>0)return;from={id:e.pointerId,y:e.clientY};try{b.setPointerCapture(e.pointerId)}catch{}pad(i)};
+  b.onpointermove=e=>{if(!from||e.pointerId!==from.id)return;const dy=e.clientY-from.y;ball.style.transform=`translateY(${Math.max(0,Math.min(dy,PULL))}px)`;if(dy>=PULL){rest();clearTrack(i)}};
+  b.onpointerup=b.onpointercancel=rest}
+ $('pad'+i).onclick=e=>{if(!e.detail)pad(i)};
+ $('nm'+i).onclick=()=>openPick(i);
+ $('vol'+i).oninput=e=>{st.mix[i].v=+e.target.value;mix();save()};
+ for(const k of'drms')$(k+i).onclick=()=>{st.mix[i][k]^=1;ui()};
+ if(i>=OWN)$('len'+i).onchange=e=>{const n=+e.target.value;remember();st.t[i-OWN]=st.t[i-OWN].map((_,b)=>split(i,b,n));e.target.blur();ui()};
+});
+/* Two quick clicks or taps on a slider take it back to its default */
+const DEFAULTS={bpm:80,swing:0,dv:35,rv:35,rev:1.2,...Object.fromEntries(TRACKS.map((T,i)=>['vol'+i,T.vol]))};
+for(const[id,v]of Object.entries(DEFAULTS)){
+ const x=$(id),reset=()=>{x.value=v;x.dispatchEvent(new Event('input',{bubbles:true}))};let last=-999,x0=0,y0=0;
+ x.title='Double-click to return to '+v;x.ondblclick=reset;
+ // touchscreens do not always report a double click on a slider, so two quick taps are counted here
+ x.addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY});
+ x.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;if(Math.hypot(e.clientX-x0,e.clientY-y0)>10){last=-999;return}if(e.timeStamp-last<380){last=-999;setTimeout(reset,30)}else last=e.timeStamp});
+}
+document.addEventListener('click',e=>{if(e.detail)e.target.closest?.('button')?.blur()});
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?travel(future,past):travel(past,future);return}
+ if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.target.tagName==='SELECT'||$('pick').open)return;
+ const own='qwe'.indexOf(e.key.toLowerCase());if(own>=0&&e.key.length===1)pad(own);else if(/^[1-5]$/.test(e.key))pad(+e.key+OWN-1);
+ else if(e.key===' '&&!/BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();toggle()}
+ else if(e.key.toLowerCase()==='r'){recording=!recording;ui()}
+});
+const ro=new ResizeObserver(()=>{clearTimeout(sizeT);sizeT=setTimeout(size,W?120:0)});ro.observe(cv);
+size();transport();ui();takeUi();requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
