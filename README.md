@@ -1,5 +1,7 @@
 # Toque Machine
 
+**[Open the live app](https://toque-machine.pages.dev)** · [Support the project](https://buymeacoffee.com/cafecanela)
+
 A drum machine that starts from the toque. Two wheels turn side by side toward a small sun, and its two rays are the needles. The left wheel plays the gã, the rumpi and the lé of the toque you choose; the right wheel has five rings for you to write, starting with the rum. Changing the toque never touches what you wrote. It runs in the browser, with nothing to install.
 
 Sibling of [Dream Machine V](https://github.com/HabacuqueLima/Dream-Machine-V) and [Latine Machine](https://github.com/HabacuqueLima/latine-machine).
@@ -37,6 +39,14 @@ Sibling of [Dream Machine V](https://github.com/HabacuqueLima/Dream-Machine-V) a
 | Undo and redo | Ctrl+Z and Ctrl+Shift+Z |
 
 The pink line marks beat 1. Your rhythm is saved in the browser. On a narrow screen the wheels stand one above the other.
+
+## Live app
+
+The app is published on **Cloudflare Pages** and is ready to use in a browser:
+
+**https://toque-machine.pages.dev**
+
+The site is updated from the `main` branch when changes are pushed to this repository.
 
 ## Support
 
