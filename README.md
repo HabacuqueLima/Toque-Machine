@@ -1,6 +1,6 @@
 # Toque Machine
 
-**[Open the live app](https://toque-machine.pages.dev)** · [Support the project](https://buymeacoffee.com/cafecanela)
+**[Open the live app](https://toque-machine.pages.dev)** · [Support the project](https://buymeacoffee.com/habacuque)
 
 A drum machine that starts from the toque. Two wheels turn side by side toward a small sun, and its two rays are the needles. The left wheel plays the gã, the rumpi and the lé of the toque you choose; the right wheel has five rings for you to write, starting with the rum. Changing the toque never touches what you wrote. It runs in the browser, with nothing to install.
 
@@ -52,7 +52,7 @@ The site is updated from the `main` branch when changes are pushed to this repos
 
 If you find Toque Machine useful, you can support its development with a voluntary contribution:
 
-**https://buymeacoffee.com/cafecanela**
+**https://buymeacoffee.com/habacuque**
 
 ## Run it on your computer
 
